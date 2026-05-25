@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fuze Post — Shipping Label Reader</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&family=Sarabun:wght@300;400;500&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Sarabun',sans-serif;background:#f0f6ff;color:#1e293b;min-height:100vh}
+.topbar{background:linear-gradient(135deg,#1d6fe8 0%,#38a3f5 60%,#7dd3fc 100%);height:56px;padding:0 28px;display:flex;align-items:center;gap:12px}
+.topbar-logo{width:34px;height:34px;border-radius:9px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.25);display:flex;align-items:center;justify-content:center;font-size:18px}
+.topbar-title{color:white;font-family:'Prompt',sans-serif;font-size:15px;font-weight:500;flex:1}
+.topbar-badge{font-size:11px;color:#e0f2fe;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25);padding:4px 14px;border-radius:20px;font-weight:500}
+.wrap{max-width:1100px;margin:0 auto;padding:24px}
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
+.stat{background:white;border:0.5px solid #bfdbfe;border-radius:12px;padding:14px 16px}
+.stat-lbl{font-size:11px;color:#64748b;margin-bottom:6px;display:flex;align-items:center;gap:5px}
+.stat-val{font-size:24px;font-weight:500;color:#1d4ed8;line-height:1}
+.stat-sub{font-size:11px;color:#94a3b8;margin-top:4px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.dot-g{background:#22c55e}.dot-y{background:#f59e0b}
+.layout{display:grid;grid-template-columns:290px 1fr;gap:16px;align-items:start}
+.card{background:white;border:0.5px solid #bfdbfe;border-radius:12px;overflow:hidden;margin-bottom:14px}
+.card:last-child{margin-bottom:0}
+.card-head{padding:11px 16px;background:linear-gradient(90deg,#eff6ff,#f0f9ff);border-bottom:0.5px solid #bfdbfe;display:flex;align-items:center;justify-content:space-between;font-family:'Prompt',sans-serif;font-size:13px;font-weight:500;color:#1e40af}
+.card-body{padding:16px}
+.status-box{background:#f0fdf4;border:0.5px solid #bbf7d0;border-radius:8px;padding:10px 14px;font-size:12px;color:#166534;display:flex;align-items:center;gap:8px}
+.upload-box{border:1.5px dashed #93c5fd;border-radius:10px;padding:26px 16px;text-align:center;margin-bottom:12px;background:#f8fbff;cursor:pointer;transition:all .2s;position:relative}
+.upload-box:hover{background:#eff6ff;border-color:#60a5fa}
+.upload-box input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-icon-wrap{width:42px;height:42px;border-radius:10px;background:#dbeafe;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:20px}
+.upload-title{font-family:'Prompt',sans-serif;font-size:13px;font-weight:500;color:#1e40af;margin-bottom:3px}
+.upload-sub{font-size:11px;color:#94a3b8}
+.thumb-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:12px}
+.thumb{border-radius:8px;border:0.5px solid #bfdbfe;overflow:hidden;position:relative;background:#f1f5f9}
+.thumb img{width:100%;height:60px;object-fit:cover;display:block}
+.thumb-lbl{font-size:8px;color:#94a3b8;padding:3px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tst{position:absolute;top:3px;right:3px;width:15px;height:15px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:8px;color:white;font-weight:bold}
+.tst-p{background:#94a3b8}.tst-l{background:#3b82f6;animation:pulse 1s infinite}.tst-d{background:#22c55e}.tst-e{background:#ef4444}
+.tst-rm{position:absolute;top:3px;left:3px;width:15px;height:15px;border-radius:50%;background:rgba(0,0,0,0.4);color:white;font-size:10px;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.btn{font-family:'Prompt',sans-serif;font-size:13px;font-weight:500;border:none;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:all .2s;width:100%}
+.btn-main{height:38px;background:linear-gradient(135deg,#1d6fe8,#38a3f5);color:white;margin-bottom:8px;box-shadow:0 2px 8px rgba(29,111,232,.25)}
+.btn-main:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 14px rgba(29,111,232,.35)}
+.btn-main:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn-sub{height:32px;background:transparent;border:0.5px solid #bfdbfe;color:#64748b;font-size:12px}
+.btn-sub:hover{background:#f0f9ff}
+.prog-wrap{height:4px;background:#dbeafe;border-radius:4px;margin-bottom:18px;display:none;overflow:hidden}
+.prog-bar{height:100%;background:linear-gradient(90deg,#1d6fe8,#7dd3fc);border-radius:4px;transition:width .4s ease;width:0%}
+.result-card{background:white;border:0.5px solid #bfdbfe;border-radius:12px;overflow:hidden}
+.result-head{padding:11px 16px;background:linear-gradient(90deg,#eff6ff,#f0f9ff);border-bottom:0.5px solid #bfdbfe;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.result-title{font-family:'Prompt',sans-serif;font-size:13px;font-weight:500;color:#1e40af}
+.pill{font-size:11px;padding:2px 10px;border-radius:20px;border:0.5px solid #bfdbfe;color:#1e40af;background:#eff6ff}
+.pill-ok{background:#f0fdf4;color:#166534;border-color:#bbf7d0}
+.pill-warn{background:#fff7ed;color:#92400e;border-color:#fcd34d}
+.btn-export{margin-left:auto;height:30px;padding:0 14px;background:linear-gradient(135deg,#166534,#16a34a);color:white;border:none;border-radius:8px;font-family:'Prompt',sans-serif;font-size:12px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.btn-export:disabled{opacity:.4;cursor:not-allowed}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px;min-width:700px}
+thead tr{background:linear-gradient(90deg,#1d6fe8,#38a3f5)}
+thead th{color:#e0f2fe;font-family:'Prompt',sans-serif;font-weight:500;font-size:10.5px;padding:9px 10px;text-align:left;white-space:nowrap}
+tbody tr{border-bottom:0.5px solid #dbeafe;transition:background .1s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:nth-child(even){background:#f8fbff}
+tbody tr:hover{background:#eff6ff}
+td{padding:8px 10px;vertical-align:top;max-width:160px;word-break:break-word}
+.td-num{color:#94a3b8;font-size:11px;text-align:center;width:30px}
+.td-miss{background:#fff5f5!important;color:#dc2626;font-style:italic;font-size:11px}
+.td-miss::before{content:"⚠ "}
+.sz{display:inline-block;padding:1px 8px;border-radius:10px;font-weight:600;font-size:10px;letter-spacing:.4px}
+.sz-s{background:#dbeafe;color:#1e40af}.sz-a{background:#dcfce7;color:#166534}.sz-b{background:#fef3c7;color:#92400e}.sz-x{background:#fee2e2;color:#dc2626}
+.fmt-ems{font-size:10px;font-weight:600;color:#1d6fe8}
+.fmt-shopee{font-size:10px;font-weight:600;color:#ee4d2d}
+.empty{text-align:center;padding:60px 20px;color:#94a3b8;font-size:13px}
+.empty-icon{font-size:40px;display:block;margin-bottom:12px;opacity:.4}
+.toast{position:fixed;bottom:24px;right:24px;background:#0f172a;color:white;padding:11px 18px;border-radius:8px;font-size:13px;font-family:'Prompt',sans-serif;transform:translateY(80px);opacity:0;transition:all .3s;z-index:999;max-width:320px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.ok{background:#166534}.toast.err{background:#dc2626}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 1s linear infinite;display:inline-block}
+@media(max-width:700px){.stat-row{grid-template-columns:1fr 1fr}.layout{grid-template-columns:1fr}.wrap{padding:16px}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-logo">📦</div>
+  <span class="topbar-title">Shipping Label Reader</span>
+  <span class="topbar-badge">Fuze Post</span>
+</div>
+<div class="wrap">
+  <div class="stat-row">
+    <div class="stat"><div class="stat-lbl"><span class="dot dot-g"></span>ประมวลผลสำเร็จ</div><div class="stat-val" id="s-ok">—</div><div class="stat-sub" id="s-ok-sub">รออัปโหลดรูป</div></div>
+    <div class="stat"><div class="stat-lbl"><span class="dot dot-y"></span>ข้อมูลไม่ครบ</div><div class="stat-val" id="s-warn" style="color:#f59e0b">—</div><div class="stat-sub">รายการที่ต้องตรวจสอบ</div></div>
+    <div class="stat"><div class="stat-lbl">📋 format ที่พบ</div><div class="stat-val" id="s-fmt" style="font-size:16px;padding-top:4px">—</div><div class="stat-sub" id="s-fmt-sub">—</div></div>
+    <div class="stat"><div class="stat-lbl">⏱ เวลาประมวลผล</div><div class="stat-val" id="s-time">—</div><div class="stat-sub" id="s-time-sub">—</div></div>
+  </div>
+  <div class="layout">
+    <div>
+      <div class="card">
+        <div class="card-head">🔑 Claude API</div>
+        <div class="card-body">
+          <div class="status-box">✅ API Key ถูกตั้งค่าบน Server แล้ว ใช้งานได้เลย</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">📤 อัปโหลดรูป<span id="upload-count" style="font-size:11px;color:#1d6fe8;font-weight:400">0 รูป</span></div>
+        <div class="card-body">
+          <div class="upload-box" id="uploadZone">
+            <input type="file" id="fileInput" accept="image/*" multiple />
+            <div class="upload-icon-wrap">📷</div>
+            <div class="upload-title">เพิ่มรูปภาพ</div>
+            <div class="upload-sub">JPG, PNG · ลากวางหรือคลิก</div>
+          </div>
+          <div class="thumb-grid" id="thumbGrid"></div>
+          <button class="btn btn-main" id="processBtn" disabled>
+            <span id="btnSpinner" class="spin" style="display:none">⏳</span>
+            <span id="btnText">✨ ประมวลผลด้วย AI</span>
+          </button>
+          <button class="btn btn-sub" id="clearBtn" disabled>🗑 ล้างทั้งหมด</button>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="prog-wrap" id="progWrap"><div class="prog-bar" id="progBar"></div></div>
+      <div class="result-card">
+        <div class="result-head">
+          📋 <span class="result-title">ตรวจสอบข้อมูล</span>
+          <span class="pill pill-ok" id="totalPill" style="display:none"></span>
+          <span class="pill pill-warn" id="warnPill" style="display:none"></span>
+          <button class="btn-export" id="exportBtn" disabled>⬇ ดาวน์โหลด Excel</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>#</th><th>ชื่อผู้รับ</th><th>ที่อยู่</th><th>ตำบล</th><th>อำเภอ</th><th>จังหวัด</th><th>ไปรษณีย์</th><th>เบอร์โทร</th><th>Size</th><th>Tracking</th><th>Format</th></tr></thead>
+            <tbody id="tableBody"><tr><td colspan="11"><div class="empty"><span class="empty-icon">📭</span>อัปโหลดรูป Label แล้วกด "ประมวลผล"</div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const SENDER={CODE:'',NAME:'pkfrozenfoods99 อาหารแช่แข็ง',ADDRESS:'60/26 ม.1 ต.บ้านเกาะ อ.พระนครศรีอยุธยา จ.พระนครศรีอยุธยา',SUBDISTRICT:'บ้านเกาะ',DISTRICT:'พระนครศรีอยุธยา',PROVINCE:'พระนครศรีอยุธยา',ZIPCODE:'13000',TEL:'',TEL2:''};
+const DEF={SERVICE_NAME:'Foam Box',ITEMS_NAME:'อาหารสำเร็จรูป',SEND_NAME:'แช่เย็น',AMOUNT:1,ORDER_REMARK:'กรุณาโทรก่อนส่งทุกครั้ง',JOB_TYPE:''};
+const PROMPT=`อ่าน shipping label ภาษาไทย/อังกฤษ แล้วสกัดข้อมูล\nตอบเฉพาะ JSON object เท่านั้น ห้ามมีข้อความอื่น ห้าม markdown backtick\n\nfields:\n- recv_name: ชื่อผู้รับ\n- recv_address: ที่อยู่ (ไม่รวมตำบล/อำเภอ/จังหวัด/รหัสไปรษณีย์)\n- recv_subdistrict: ตำบล\n- recv_district: อำเภอ\n- recv_province: จังหวัด\n- recv_zipcode: รหัสไปรษณีย์ 5 หลัก\n- recv_tel: เบอร์โทร (66xxxxxxx → 0xxxxxxx)\n- size: ที่เขียนด้วยปากกาบน label S1 S2 A1 A2 B1 B2 เท่านั้น ถ้าไม่มีใส่ ""\n- tracking: EMS tracking ไม่มีช่องว่าง เช่น EG660075532TH\n- format: "EMS" หรือ "Shopee"\n- provider_ref: Shopee Order No. ถ้า EMS ใส่ ""\n\nกฎ: ค่าที่หาไม่ได้ใส่ "" เท่านั้น`;
+let images=[],results=[],startTime=0;
+const fileInput=document.getElementById('fileInput'),uploadZone=document.getElementById('uploadZone'),thumbGrid=document.getElementById('thumbGrid'),processBtn=document.getElementById('processBtn'),clearBtn=document.getElementById('clearBtn'),exportBtn=document.getElementById('exportBtn'),progWrap=document.getElementById('progWrap'),progBar=document.getElementById('progBar');
+uploadZone.addEventListener('dragover',e=>{e.preventDefault();uploadZone.style.background='#eff6ff';});
+uploadZone.addEventListener('dragleave',()=>{uploadZone.style.background='#f8fbff';});
+uploadZone.addEventListener('drop',e=>{e.preventDefault();uploadZone.style.background='#f8fbff';addFiles([...e.dataTransfer.files]);});
+fileInput.addEventListener('change',()=>addFiles([...fileInput.files]));
+function addFiles(files){files.filter(f=>f.type.startsWith('image/')).forEach(file=>{const reader=new FileReader();reader.onload=e=>{images.push({dataUrl:e.target.result,name:file.name,status:'pending'});renderThumbs();processBtn.disabled=false;clearBtn.disabled=false;};reader.readAsDataURL(file);});}
+function renderThumbs(){thumbGrid.innerHTML='';images.forEach((img,i)=>{const d=document.createElement('div');d.className='thumb';d.id=`th-${i}`;const ic=img.status==='done'?'✓':img.status==='error'?'!':img.status==='loading'?'⟳':'·';const sc=`tst tst-${img.status==='pending'?'p':img.status==='loading'?'l':img.status==='done'?'d':'e'}`;d.innerHTML=`<button class="tst-rm" onclick="removeImg(${i})">✕</button><img src="${img.dataUrl}" alt="${img.name}"/><div class="thumb-lbl">${img.name}</div><div class="${sc}">${ic}</div>`;thumbGrid.appendChild(d);});document.getElementById('upload-count').textContent=`${images.length} รูป`;}
+function removeImg(i){images.splice(i,1);renderThumbs();if(!images.length){processBtn.disabled=true;clearBtn.disabled=true;}}
+clearBtn.addEventListener('click',()=>{images=[];results=[];thumbGrid.innerHTML='';document.getElementById('tableBody').innerHTML='<tr><td colspan="11"><div class="empty"><span class="empty-icon">📭</span>อัปโหลดรูป Label แล้วกด "ประมวลผล"</div></td></tr>';progWrap.style.display='none';exportBtn.disabled=true;document.getElementById('totalPill').style.display='none';document.getElementById('warnPill').style.display='none';fileInput.value='';resetStats();processBtn.disabled=true;clearBtn.disabled=true;});
+function resetStats(){['s-ok','s-warn','s-fmt','s-time'].forEach(id=>document.getElementById(id).textContent='—');document.getElementById('s-ok-sub').textContent='รออัปโหลดรูป';document.getElementById('s-fmt-sub').textContent='—';document.getElementById('s-time-sub').textContent='—';}
+processBtn.addEventListener('click',async()=>{if(!images.length)return;processBtn.disabled=true;clearBtn.disabled=true;exportBtn.disabled=true;document.getElementById('btnSpinner').style.display='inline-block';document.getElementById('btnText').textContent='กำลังประมวลผล...';progWrap.style.display='block';progBar.style.width='0%';startTime=Date.now();results=[];images.forEach(img=>{img.status='pending';});renderThumbs();
+for(let i=0;i<images.length;i++){images[i].status='loading';renderThumbs();try{const row=await callAPI(images[i].dataUrl);results.push(row);images[i].status='done';}catch(e){results.push({_error:e.message,_file:images[i].name});images[i].status='error';}renderThumbs();progBar.style.width=`${Math.round(((i+1)/images.length)*100)}%`;}
+renderTable();updateStats();processBtn.disabled=false;clearBtn.disabled=false;exportBtn.disabled=results.filter(r=>!r._error).length===0;document.getElementById('btnSpinner').style.display='none';document.getElementById('btnText').textContent='✨ ประมวลผลอีกครั้ง';const ok=results.filter(r=>!r._error).length;toast(`ประมวลผลเสร็จ ${ok} / ${images.length} รายการ`,'ok');});
+async function callAPI(dataUrl){const base64=dataUrl.split(',')[1];const mime=(dataUrl.match(/data:([^;]+);/)||[])[1]||'image/jpeg';const res=await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:800,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:mime,data:base64}},{type:'text',text:PROMPT}]}]})});if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(e.error?.message||`API Error ${res.status}`);}const data=await res.json();const text=data.content.map(c=>c.text||'').join('');return JSON.parse(text.replace(/```json|```/g,'').trim());}
+function updateStats(){const ok=results.filter(r=>!r._error);const elapsed=((Date.now()-startTime)/1000).toFixed(0);const avg=ok.length?(elapsed/images.length).toFixed(1):0;const req=['recv_name','recv_address','recv_subdistrict','recv_district','recv_province','recv_zipcode','recv_tel','size','tracking'];const warn=ok.filter(r=>req.some(k=>!r[k]||String(r[k]).trim()==='')).length;const fmts=[...new Set(ok.map(r=>r.format).filter(Boolean))];document.getElementById('s-ok').textContent=ok.length;document.getElementById('s-ok-sub').textContent=`จาก ${images.length} รูปที่อัปโหลด`;document.getElementById('s-warn').textContent=warn||'0';document.getElementById('s-fmt').textContent=fmts.join(' + ')||'—';document.getElementById('s-fmt-sub').textContent=`ทั้งหมด ${ok.length} ใบ`;document.getElementById('s-time').textContent=`${elapsed} วิ`;document.getElementById('s-time-sub').textContent=`เฉลี่ย ${avg} วิ / ใบ`;}
+function renderTable(){const req=['recv_name','recv_address','recv_subdistrict','recv_district','recv_province','recv_zipcode','recv_tel','size','tracking'];let html='',warnCount=0;results.forEach((row,i)=>{if(row._error){html+=`<tr><td class="td-num">${i+1}</td><td colspan="10" class="td-miss">ประมวลผลไม่สำเร็จ: ${esc(row._error)}</td></tr>`;warnCount++;return;}if(req.some(k=>!row[k]||String(row[k]).trim()===''))warnCount++;const c=(k,v)=>{const e=!v||String(v).trim()==='';return `<td class="${e?'td-miss':''}">${e?'ไม่มีข้อมูล':esc(String(v))}</td>`;};const sk=row.size?row.size.charAt(0).toLowerCase():'x';const sc=['s','a','b'].includes(sk)?`sz sz-${sk}`:'sz sz-x';const sH=row.size?`<td><span class="${sc}">${esc(row.size)}</span></td>`:`<td class="td-miss">ไม่มีข้อมูล</td>`;html+=`<tr><td class="td-num">${i+1}</td>${c('recv_name',row.recv_name)}${c('recv_address',row.recv_address)}${c('recv_subdistrict',row.recv_subdistrict)}${c('recv_district',row.recv_district)}${c('recv_province',row.recv_province)}${c('recv_zipcode',row.recv_zipcode)}${c('recv_tel',row.recv_tel)}${sH}${c('tracking',row.tracking)}<td><span class="${row.format==='Shopee'?'fmt-shopee':'fmt-ems'}">${esc(row.format||'?')}</span></td></tr>`;});document.getElementById('tableBody').innerHTML=html;const tp=document.getElementById('totalPill');const wp=document.getElementById('warnPill');tp.textContent=`${results.length} รายการ`;tp.style.display='';if(warnCount>0){wp.textContent=`⚠ ไม่ครบ ${warnCount} รายการ`;wp.style.display='';}else wp.style.display='none';}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+exportBtn.addEventListener('click',()=>{const valid=results.filter(r=>!r._error);if(!valid.length){toast('ไม่มีข้อมูลสำหรับ export','err');return;}const headers=['SENDER_CODE','SENDER_NAME','SENDER_ADDRESS','SENDER_SUBDISTRICT','SENDER_DISTRICT','SENDER_PROVINCE','SENDER_ZIPCODE','SENDER_TEL','SENDER_TEL2','RECV_NAME','RECV_ADDRESS','RECV_SUBDISTRICT','RECV_DISTRICT','RECV_PROVINCE','RECV_ZIPCODE','RECV_TEL','','SERVICE_NAME','ITEMS_NAME','SIZE_NAME','SEND_NAME','AMOUNT','ORDER_REMARK','TRACKING_REF','PROVIDER_REF','JOB_TYPE'];const rows=valid.map(r=>[SENDER.CODE,SENDER.NAME,SENDER.ADDRESS,SENDER.SUBDISTRICT,SENDER.DISTRICT,SENDER.PROVINCE,SENDER.ZIPCODE,SENDER.TEL,SENDER.TEL2,r.recv_name||'',r.recv_address||'',r.recv_subdistrict||'',r.recv_district||'',r.recv_province||'',r.recv_zipcode||'',r.recv_tel||'','',DEF.SERVICE_NAME,DEF.ITEMS_NAME,r.size||'',DEF.SEND_NAME,DEF.AMOUNT,DEF.ORDER_REMARK,r.tracking||'',r.provider_ref||'',DEF.JOB_TYPE]);const wb=XLSX.utils.book_new();const ws=XLSX.utils.aoa_to_sheet([headers,...rows]);ws['!cols']=[8,22,40,16,16,16,10,14,10,28,40,16,16,16,10,16,4,14,18,8,10,6,30,16,16,10].map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,ws,'ตัวอย่าง');const d=new Date();const fname=`booking_fuzepost_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.xlsx`;XLSX.writeFile(wb,fname);toast(`ดาวน์โหลด ${fname} สำเร็จ`,'ok');});
+let toastTimer;function toast(msg,type=''){const t=document.getElementById('toast');t.textContent=msg;t.className=`toast ${type} show`;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.className='toast';},3500);}
+</script>
+</body>
+</html>
